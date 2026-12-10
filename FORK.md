@@ -31,7 +31,9 @@ git checkout -B master rollback/pre-consolidation-master   # 一键回到重整�
    收益：解析顺序（`rtmp_url` → `mixed_url` 混合流 → `av1_url`）可以离线单测，改坏了 CI 立刻红，不必真连斗鱼。
 2. **补上真正的测试**：`simple_live_core/test/douyu_play_parser_test.dart`（85 行，覆盖 HTML 反转义、尾斜杠去重、mixed 回退、错误描述）。
 3. **CI 重建**：
-   - 新增 `core-ci.yml`：`dart analyze` + `dart test`，path 过滤 `simple_live_core/**`。
+   - 新增 `core-ci.yml`：`dart analyze`（error 即失败）+ **离线**单测 `douyu_play_parser_test.dart` 作为门禁；
+     原有 `simple_live_core_test.dart` 是联网集成测试（bilibili 弹幕、douyin 分类/搜索），在托管 runner 上会随机红，
+     已降级为 `continue-on-error` 的观察项，不再误伤门禁。
    - `flutter-analyze.yml`：固定 Flutter **3.38.3**（原 `3.38.x` 会随上游漂），先 `core` 再 `app` 的 pub get，push 到 `master` 也触发。
    - 所有构建流水线加 `concurrency` + `cancel-in-progress`，同一分支连推不再排队烧机器。
    - 打包流水线新增 `v*` 标签触发（原来只有 `douyu-v*`）。
