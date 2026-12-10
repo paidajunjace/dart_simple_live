@@ -2,6 +2,10 @@ name: core-ci
 
 # 斗鱼取流解析（DouyuPlayParser）是纯函数，脱离网络就能单测；
 # 这条流水线是它唯一的守卫：解析优先级、HTML 反转义、错误描述任一被改坏都会红。
+#
+# 注意：simple_live_core/test/simple_live_core_test.dart 是**联网**集成测试
+# （bilibili 弹幕、douyin 分类/搜索），在 GitHub 托管 runner 上会因地区与风控随机失败，
+# 因此只作为「观察项」跑（continue-on-error），不作为门禁。
 on:
   workflow_dispatch:
   push:
@@ -37,17 +41,22 @@ jobs:
         working-directory: simple_live_core
         run: dart pub get
 
-      - name: analyze (error 即失败)
+      - name: analyze（error 即失败）
         working-directory: simple_live_core
         run: |
-          dart analyze --fatal-infos=false > analyze.txt 2>&1 || true
+          dart analyze > analyze.txt 2>&1 || true
           cat analyze.txt
-          if grep -qE "^\s*error\s+•" analyze.txt; then
+          if grep -qE "(^|[[:space:]])error[[:space:]]+•" analyze.txt; then
             echo "=== 存在 error，失败 ==="
             exit 1
           fi
           echo "=== 无 error ==="
 
-      - name: test
+      - name: 门禁：离线单测（DouyuPlayParser）
         working-directory: simple_live_core
-        run: dart test --reporter expanded
+        run: dart test test/douyu_play_parser_test.dart --reporter expanded
+
+      - name: 观察项：联网集成测试（不阻断）
+        working-directory: simple_live_core
+        continue-on-error: true
+        run: dart test test/simple_live_core_test.dart --reporter expanded
