@@ -7,9 +7,14 @@ on:
       - "fix/**"
     tags:
       - "douyu-v*"
+      - "v*"
 
 permissions:
   contents: read
+
+concurrency:
+  group: build-windows-pc-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-windows:

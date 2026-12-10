@@ -5,9 +5,14 @@ on:
   push:
     tags:
       - "douyu-v*"
+      - "v*"
 
 permissions:
   contents: read
+
+concurrency:
+  group: build-douyu-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-android:

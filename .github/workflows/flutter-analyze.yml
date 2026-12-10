@@ -4,14 +4,25 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - master
+      - main
       - "fix/**"
     paths:
       - "simple_live_app/**.dart"
+      - "simple_live_app/pubspec.yaml"
       - "simple_live_core/**.dart"
       - ".github/workflows/flutter-analyze.yml"
+  pull_request:
+    paths:
+      - "simple_live_app/**.dart"
+      - "simple_live_core/**.dart"
 
 permissions:
   contents: read
+
+concurrency:
+  group: flutter-analyze-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   analyze:
@@ -22,14 +33,19 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.x"
+          flutter-version: "3.38.3"
+          channel: stable
           cache: true
+
+      - name: Pub get (core)
+        working-directory: simple_live_core
+        run: flutter pub get
 
       - name: Pub get (app)
         working-directory: simple_live_app
         run: flutter pub get
 
-      # 只当门禁用：把 error 级别超过 0 当成失败，warning/info 不影响
+      # 只当门禁用：error 级别超过 0 当成失败，warning/info 不影响
       - name: Analyze (app)
         working-directory: simple_live_app
         run: |

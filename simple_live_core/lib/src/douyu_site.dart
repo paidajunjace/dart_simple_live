@@ -17,7 +17,7 @@ import 'package:simple_live_core/src/model/live_search_result.dart';
 import 'package:simple_live_core/src/model/live_room_detail.dart';
 import 'package:simple_live_core/src/model/live_play_quality.dart';
 import 'package:simple_live_core/src/model/live_category_result.dart';
-import 'package:html_unescape/html_unescape.dart';
+import 'package:simple_live_core/src/douyu/douyu_play_parser.dart';
 import 'package:simple_live_core/src/scripts/douyu_sign.dart';
 
 class DouyuSite implements LiveSite {
@@ -324,16 +324,18 @@ class DouyuSite implements LiveSite {
       formUrlEncoded: true,
     );
 
-    if (result["error"] != 0 || result["data"] == null) {
+    // 解析逻辑抽到 DouyuPlayParser（纯函数，可离线单测），这里只负责把错误抛出去
+    final body = result is Map ? result : null;
+    final parseError = DouyuPlayParser.describeError(body);
+    if (parseError != null) {
       // 斗鱼限频/风控时 HTTP 仍是 200，必须把 body 里的错误带出去
-      throw Exception(
-          "斗鱼getH5Play失败 error=${result["error"]} msg=${result["msg"]}");
+      throw Exception("斗鱼getH5Play失败 $parseError");
     }
-    if (result["data"]["rtmp_url"] == null ||
-        result["data"]["rtmp_live"] == null) {
+    final playUrl = DouyuPlayParser.parseUrl(body);
+    if (playUrl == null) {
       throw Exception("斗鱼getH5Play无流地址");
     }
-    return "${result["data"]["rtmp_url"]}/${HtmlUnescape().convert(result["data"]["rtmp_live"].toString())}";
+    return playUrl;
   }
 
   @override

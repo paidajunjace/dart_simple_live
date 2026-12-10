@@ -1,0 +1,53 @@
+name: core-ci
+
+# 斗鱼取流解析（DouyuPlayParser）是纯函数，脱离网络就能单测；
+# 这条流水线是它唯一的守卫：解析优先级、HTML 反转义、错误描述任一被改坏都会红。
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+      - main
+      - "fix/**"
+    paths:
+      - "simple_live_core/**"
+      - ".github/workflows/core-ci.yml"
+  pull_request:
+    paths:
+      - "simple_live_core/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: pub get
+        working-directory: simple_live_core
+        run: dart pub get
+
+      - name: analyze (error 即失败)
+        working-directory: simple_live_core
+        run: |
+          dart analyze --fatal-infos=false > analyze.txt 2>&1 || true
+          cat analyze.txt
+          if grep -qE "^\s*error\s+•" analyze.txt; then
+            echo "=== 存在 error，失败 ==="
+            exit 1
+          fi
+          echo "=== 无 error ==="
+
+      - name: test
+        working-directory: simple_live_core
+        run: dart test --reporter expanded
